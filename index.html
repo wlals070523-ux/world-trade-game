@@ -1160,7 +1160,7 @@ function renderTeacher(){
     <h1><span class="emb">${ms('school')}</span>선생님 화면</h1><span class="pill">방 코드 ${R.code}</span>
     <span class="pill">${n?ROUND_INFO[n].name:'시작 전'}</span><span class="pill time"></span>
     <span class="pill off">입장한 나라 ${joined}/${R.countries.length}</span>
-    <span style="flex:1"></span><button id="home">처음 화면</button><button id="csv">결과 CSV</button><button class="bad" id="del">방 삭제</button>
+    <span style="flex:1"></span><button id="home">처음 화면</button><button id="csv">결과 CSV</button><button id="sheetSend">시트로 보내기</button><button id="sheetOpen">결과 시트 열기</button><button class="bad" id="del">방 삭제</button>
   </header>
   <main>
     ${S.error?`<div class="banner err">${S.error}</div>`:''}
@@ -1233,6 +1233,8 @@ function renderTeacher(){
   const p1=document.getElementById('plus1'); if(p1) p1.onclick=()=>run(()=>updateDoc(roomRef(code),{endsAt:Math.max(R.endsAt,now())+60000}));
   document.querySelectorAll('[data-evt]').forEach(b=>b.onclick=()=>run(()=>fireEvent(b.dataset.evt, ui.alliance), EVENTS.find(e=>e.id===b.dataset.evt).name+' 사건을 냈습니다.'));
   document.getElementById('csv').onclick=()=>csv(R);
+  document.getElementById('sheetSend').onclick=()=>pushSheet(true).then(ok=>toast(ok?'구글 시트로 보냈어요.':'보내지 못했어요. 잠시 후 다시 눌러 주세요.'));
+  document.getElementById('sheetOpen').onclick=()=>window.open(SHEET_VIEW,'_blank');
   const ngMap={ngIcon:'icon',ngName:'name',ngPrice:'price',ng_tech:'tech',ng_cap:'cap',ng_lab:'lab',ng_res:'res'};
   Object.keys(ngMap).forEach(id=>{ const el=document.getElementById(id); if(el) el.oninput=()=>{ const k=ngMap[id]; ui.ng[k]= (k==='name'||k==='icon') ? el.value : Number(el.value); }; });
   document.getElementById('ngAdd').onclick=()=>run(()=>addCustomGood(R), '새 생산품을 추가했습니다.');
@@ -1271,6 +1273,33 @@ onAuthStateChanged(auth, user=>{
   if(S.mode==='student' && params.get('room') && !store.get('room')) lookupRoom(params.get('room')).then(r=>{ joinRoomData=r; render(); });
   render();
 });
+
+/* ===================== 구글 시트 연동 ===================== */
+const SHEET_URL='https://script.google.com/macros/s/AKfycbxguNBRoDlvqB09AfPDJi2as4KdHbpWjXKdJoJ6v8Py9Pw-hHU5IH8mxxCt-j_AX6oB/exec';
+const SHEET_VIEW='https://docs.google.com/spreadsheets/d/1vvtvsJxrBLqgfaRvHeVuNB2c2KDwNtt_gtM2TCdGFXw/edit';
+let lastSheetHash='';
+function sheetRows(R){
+  const cols=ROUNDS.map(n=> (n===R.round && R.playing) ? liveScores(R) : (R.scores[n] && Object.keys(R.scores[n]).length ? R.scores[n] : null));
+  const rows=[['나라','참가자',...ROUNDS.map(n=>'라운드'+n),'합계']];
+  R.countries.forEach(c=>{ const v=cols.map(col=>col?(col[c.id]??0):''); rows.push([c.name,((S.countries[c.id]||{}).members||[]).join(' '),...v,v.reduce((a,b)=>a+(Number(b)||0),0)]); });
+  rows.push(['세계 전체','',...cols.map(col=>col?Object.values(col).reduce((a,b)=>a+b,0):''),'']);
+  rows.push([]);
+  rows.push(['나라','라운드',...GOODS.map(g=>g.name),'판매 점수']);
+  R.countries.forEach(c=>{ const d=S.countries[c.id]||{}; ROUNDS.forEach(n=>{ const hh=(d.hist||{})[n]; if(!hh) return; rows.push([c.name,'라운드'+n,...GOODS.map(g=>hh[g.id]||0),((d.histPts||{})[n])||0]); }); });
+  rows.push([]);
+  rows.push(['라운드','제안한 나라','받은 나라','준 것','받은 것','비고']);
+  const f=o=>[...RES.filter(r=>o[r.k]>0).map(r=>r.name+o[r.k]), ...GOODS.filter(g=>o[g.id]>0).map(g=>g.name+o[g.id])].join(' ');
+  S.trades.forEach(t=>rows.push([t.round,cname(t.from),cname(t.to),f(t.give),f(t.get),(t.notes||[]).join('; ')]));
+  const w=Math.max(...rows.map(r=>r.length)); return rows.map(r=>{ const x=r.slice(); while(x.length<w) x.push(''); return x; });
+}
+async function pushSheet(force){
+  const R=S.R; if(S.mode!=='teacher' || !R || R==='gone' || R.teacher!==S.uid) return false;
+  const rows=sheetRows(R), hs=JSON.stringify(rows); if(!force && hs===lastSheetHash) return false;
+  lastSheetHash=hs;
+  try{ await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:'trade-sj',code:R.code,rows})}); return true; }
+  catch(e){ console.error(e); lastSheetHash=''; return false; }
+}
+setInterval(()=>pushSheet(false), 15000);
 setInterval(notifyOfferChanges, 700);
 </script>
 </body>
