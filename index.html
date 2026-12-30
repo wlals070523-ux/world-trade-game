@@ -1170,7 +1170,7 @@ function renderTeacher(){
       <section class="card" style="grid-column:1/-1"><h2>나라별 시작 자원 카드</h2>${typeCardsTable(R)}</section>
       <div class="row2">
         <div class="col">
-      <div class="card codecard"><div class="muted">학생들은 이 주소로 들어와 방 코드를 넣습니다</div><div class="bigcode">${R.code}</div><div><a href="${esc(joinUrl)}" target="_blank">${esc(joinUrl)}</a></div></div>
+      <div class="card codecard"><div class="muted">학생들은 이 주소로 들어와 방 코드를 넣습니다</div><div class="bigcode">${R.code}</div><div><a href="${esc(joinUrl)}" target="_blank">${esc(joinUrl)}</a></div><div style="margin-top:10px"><a href="${SHEET_VIEW}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;font-weight:500">${ms('table_chart')} 결과 구글 시트 열기 (방${R.code} 탭)</a></div></div>
       <section class="card">
         <h2>시장 가격 ${isSpec(R)?'<span class="muted">(라운드 4: 1개째 점수)</span>':`<span class="muted">(${R.dropEvery}개 팔릴 때마다 1점 내림)</span>`}</h2>
         <div class="scroll"><table><tr><th>상품</th><th>필요 카드</th>${isSpec(R)?'':'<th class="n">팔린 수</th>'}<th class="n">${isSpec(R)?'기본 점수':'지금 가격'}</th><th></th></tr>
